@@ -19,7 +19,6 @@
 const express = require('express')
 const mongoose = require('mongoose')
 const cors = require("cors")
-const bodyParser = require("body-parser");
 //  const bcrypt = require("bcrypt");
  
 
@@ -41,7 +40,7 @@ const PORT = process.env.PORT || 3001;
 const app = express()
 
 dotenv.config();
-app.use(express.json())
+app.use(express.json({ limit: "4mb" }));
 // app.use(express.json({ limit: "10mb" }));
 // app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 // app.use(cors({
@@ -50,7 +49,7 @@ app.use(express.json())
 //   allowedHeaders: "Content-Type, Authorization"
 // }));
 const allowedOrigins = [
-  process.env.FRONTEND_URL_LOCAL,
+  // process.env.FRONTEND_URL_LOCAL,
   process.env.FRONTEND_URL_PROD
 ];
 
@@ -61,7 +60,7 @@ app.use(cors({
 
     if(allowedOrigins.indexOf(origin) === -1){
       const msg = `CORS policy: ${origin} not allowed`;
-      return callback(new Error(msg), false);
+      return callback(new Error(msg),  );
     }
 
     return callback(null, true);
@@ -69,7 +68,6 @@ app.use(cors({
   credentials: true
 }));
 
-app.use(bodyParser.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'))); // serve uploaded files
 // const __dirname = path.resolve();
 
@@ -84,6 +82,11 @@ mongoose.connect(URL)
 .then(() => console.log("✅ Connected to MongoDB successfully"))
 .catch(err => console.error("❌ MongoDB connection error:", err));
 
+//  Ensure uploads folder exists
+const uploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir);
+}
 
 
 // Serve frontend build
@@ -144,11 +147,6 @@ app.post("/api/auth/register", async (req, res) => {
 
 
 
-//  Ensure uploads folder exists
-const uploadDir = path.join(__dirname, 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir);
-}
 
 // Multer setup
 // const storage = multer.memoryStorage({
@@ -430,10 +428,14 @@ app.post('/contactschool', (req, res) => {
     .catch(err => res.json(err));
 })
 
-app.get("/" , (req,res) => {
- EventModel.find({}) //حتىalways returns an array, even  if empty .
-    .then(event => res.json(event))     // sends array of events
-    .catch(err => res.json(err))
+app.get("/", async (req, res) => {
+  try {
+    const events = await EventModel.find({});
+    res.json(events);
+  } catch (err) {
+    console.error("❌ Failed to fetch events:", err);
+    res.status(500).json({ error: "Failed to fetch events" });
+  }
 })
 
  
@@ -525,10 +527,13 @@ app.get("/req", (req, res) => {
 });
 
 
-app.listen(PORT, () => {
-  console.log(`✅ Server running on port ${PORT}`)
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`✅ Server running on port ${PORT}`)
+  })
+}
 
-})
+module.exports = app;
 
 
 
